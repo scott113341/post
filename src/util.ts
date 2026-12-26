@@ -111,7 +111,7 @@ export function loadImageFromData(data: string): Promise<HTMLImageElement> {
   });
 }
 
-export function loadFileAsDataUrl(file: File): Promise<string> {
+export function loadFileAsDataUrl(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.addEventListener("load", () => resolve(reader.result as string), {

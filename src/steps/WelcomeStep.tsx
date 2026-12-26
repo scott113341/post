@@ -14,6 +14,7 @@ export default function WelcomeStep() {
         <a href="https://dashboard.lob.com/#/register" target="_blank" rel="noreferrer nofollow">
           lob account
         </a>
+        , or pay for one by card
       </p>
       <StepNav onNext={nav.next} />
     </Step>

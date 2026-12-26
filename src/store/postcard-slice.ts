@@ -7,6 +7,8 @@ import { getFromLocalStorage } from "../util.ts";
 export interface PostcardState {
   stepIndex: number;
   lob: { apiKey: string };
+  /** Pay for one card on MailmanAPI's page, instead of using a Lob account. */
+  payByCard: boolean;
   size: { selectedIndex: number };
   image: PostcardImage | null;
   message: Message;
@@ -17,12 +19,14 @@ export interface PostcardState {
     addresses: Address[];
   };
   preview: { side: PreviewSide };
-  send: { isSending: boolean; didSend: boolean; error: string };
+  /** `approvalUrl` is where to pay, when the card isn't sent with a Lob key. */
+  send: { isSending: boolean; didSend: boolean; error: string; approvalUrl?: string };
 }
 
 export const initialState: PostcardState = {
   stepIndex: 0,
   lob: { apiKey: getFromLocalStorage<string>(LOB_API_KEY, "") },
+  payByCard: false,
   size: { selectedIndex: 0 },
   image: null,
   message: {
@@ -70,6 +74,10 @@ const postcardSlice = createSlice({
       state.lob.apiKey = action.payload.replace(/\s/g, "");
     },
 
+    setPayByCard(state, action: PayloadAction<boolean>) {
+      state.payByCard = action.payload;
+    },
+
     setSelectedSize(state, action: PayloadAction<number>) {
       state.size.selectedIndex = action.payload;
     },
@@ -113,11 +121,12 @@ const postcardSlice = createSlice({
       state.send = { isSending: true, didSend: false, error: "" };
     },
 
-    sendFinished(state, action: PayloadAction<{ error: string }>) {
+    sendFinished(state, action: PayloadAction<{ error: string; approvalUrl?: string }>) {
       state.send = {
         isSending: false,
         didSend: true,
         error: action.payload.error,
+        ...(action.payload.approvalUrl && { approvalUrl: action.payload.approvalUrl }),
       };
     },
   },
@@ -134,6 +143,7 @@ export const {
   setImage,
   setLobApiKey,
   setMessage,
+  setPayByCard,
   setPreviewSide,
   setSelectedAddress,
   setSelectedSize,

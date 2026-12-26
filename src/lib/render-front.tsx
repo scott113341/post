@@ -8,6 +8,7 @@ export interface RenderFrontOptions {
   size: PostcardSize;
   /** Output resolution, in pixels per inch. */
   scale?: number;
+  type?: "image/png" | "image/jpeg";
 }
 
 /**
@@ -18,6 +19,7 @@ export default async function renderFront({
   image,
   size,
   scale = 300,
+  type = "image/png",
 }: RenderFrontOptions): Promise<Blob> {
   const { width, height } = size;
   const px = (inches: number) => Number((inches * scale).toFixed(6));
@@ -64,5 +66,5 @@ export default async function renderFront({
 
   const document = parseSvg(renderToStaticMarkup(svg));
   const { canvas } = await rasterise(document, px(width), px(height));
-  return canvas.convertToBlob();
+  return canvas.convertToBlob({ type, quality: 0.92 });
 }

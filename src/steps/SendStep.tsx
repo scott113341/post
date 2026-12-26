@@ -4,15 +4,18 @@ import { Spacer, Spinner, Step, StepNav } from "../components/index.ts";
 import { useAppDispatch, useAppSelector, useSelectedSize, useStepNav } from "../hooks.ts";
 import renderBack from "../lib/render-back.tsx";
 import renderFront from "../lib/render-front.tsx";
+import { draftPostcard } from "../mailmanapi.ts";
 import { sendFinished, sendStarted } from "../store/postcard-slice.ts";
-import { orderPostcard } from "../util.ts";
+import { loadFileAsDataUrl, orderPostcard } from "../util.ts";
 import styles from "./SendStep.module.css";
 
 export default function SendStep() {
   const dispatch = useAppDispatch();
   const nav = useStepNav();
   const size = useSelectedSize();
-  const { image, message, address, lob, send } = useAppSelector((state) => state.postcard);
+  const { image, message, address, lob, payByCard, send } = useAppSelector(
+    (state) => state.postcard,
+  );
 
   // Sending costs real money and mails a physical card, so this must happen
   // exactly once. React 19 StrictMode invokes effects twice in development.
@@ -34,6 +37,20 @@ export default function SendStep() {
       dispatch(sendStarted());
 
       try {
+        if (payByCard) {
+          // A JPEG, since a large card as PNG can pass the 10 MB one picture may have.
+          const front = await renderFront({ image, size, type: "image/jpeg" });
+          const approvalUrl = await draftPostcard({
+            to: toAddress,
+            from: fromAddress,
+            size,
+            front: await loadFileAsDataUrl(front),
+            message: message.content,
+          });
+          dispatch(sendFinished({ error: "", approvalUrl }));
+          return;
+        }
+
         const [front, back] = await Promise.all([
           renderFront({ image, size }),
           renderBack({
@@ -64,16 +81,25 @@ export default function SendStep() {
         );
       }
     })();
-  }, [address, dispatch, image, lob.apiKey, message, size]);
+  }, [address, dispatch, image, lob.apiKey, message, payByCard, size]);
 
   const didSucceed = !send.isSending && send.didSend && !send.error;
   const didFail = !send.isSending && send.didSend && Boolean(send.error);
 
   return (
-    <Step title="sending postcard">
+    <Step title={payByCard ? "check and pay" : "sending postcard"}>
       <Spacer height="15px" />
       {send.isSending && <Spinner />}
-      {didSucceed && <p className={styles.success}>success</p>}
+      {didSucceed && !send.approvalUrl && <p className={styles.success}>success</p>}
+      {didSucceed && send.approvalUrl && (
+        <p>
+          <a href={send.approvalUrl} target="_blank" rel="noreferrer">
+            check your postcard and pay
+          </a>
+          <br />
+          it is mailed after you pay
+        </p>
+      )}
       {didFail && <pre className={styles.error}>{send.error}</pre>}
       <StepNav
         onBack={nav.back}
